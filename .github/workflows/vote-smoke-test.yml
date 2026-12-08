@@ -1,0 +1,79 @@
+
+name: Vote Docker Smoke Test
+
+on:
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  vote-smoke-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout PR code
+        uses: actions/checkout@v4
+
+      - name: Show tool versions
+        run: |
+          echo "Commit:"
+          git rev-parse HEAD
+          echo "Docker version:"
+          docker --version
+          echo "Curl version:"
+          curl --version | head -n 1
+
+      - name: Build vote Docker image
+        run: |
+          docker build \
+            -t vote-assessment:test \
+            -f ./vote/Dockerfile \
+            ./vote
+
+      - name: Start vote container
+        run: |
+          docker run -d \
+            --name vote-test \
+            -p 8080:80 \
+            vote-assessment:test
+
+      - name: HTTP smoke test
+        run: |
+          success=0
+
+          for i in $(seq 1 30); do
+            status=$(curl -s -o /dev/null \
+              --max-time 5 \
+              -w "%{http_code}" \
+              http://127.0.0.1:8080/ || true)
+
+            echo "Attempt $i: HTTP $status"
+
+            if [ "$status" = "200" ]; then
+              success=1
+              break
+            fi
+
+            sleep 2
+          done
+
+          if [ "$success" -ne 1 ]; then
+            echo "ERROR: Vote application did not return HTTP 200"
+            exit 1
+          fi
+
+          echo "SUCCESS: Vote application returned HTTP 200"
+
+      - name: Show container logs on failure
+        if: failure()
+        run: |
+          docker logs vote-test || true
+
+      - name: Cleanup container
+        if: always()
+        run: |
+          docker rm -f vote-test || true
