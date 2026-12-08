@@ -58,6 +58,29 @@ kubectl delete -f k8s-specifications/
 
 ## Notes
 
+## Pull Request CI – Vote Docker Smoke Test
+
+### What the workflow does
+- Builds the existing `vote/Dockerfile`.
+- Starts a Docker container using the built image.
+- Maps host port 8080 to container port 80.
+- Sends an HTTP GET request to the root endpoint.
+- Verifies that the application returns HTTP 200.
+- Retries the request for a limited time.
+- Displays container logs on failure and removes the container after testing.
+
+### How to rerun
+Create or update a pull request targeting the `main` branch. The GitHub Actions workflow runs automatically.
+
+### Limitation
+This smoke test verifies only that the vote application starts and serves its root page. It does not test vote submission or the complete voting application.
+
+### Assessment details
+- Baseline commit: `63e9150ca17af4ed05880d4245e486481f73fcb4`
+- Workflow commit: `29ab1e1`
+- Runner: `ubuntu-24.04`
+- Docker and curl versions: See the successful GitHub Actions run logs.
+
 The voting application only accepts one vote per client browser. It does not register additional votes if a vote has already been submitted from a client.
 
 This isn't an example of a properly architected perfectly designed distributed app... it's just a simple
